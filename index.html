@@ -1,0 +1,1430 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Иди-Ферма</title>
+<script src="/sdk.js"></script>
+<style>
+  :root{ font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:linear-gradient(#243617,#131f0b);
+    color:#eef3e2;
+    touch-action:pan-y;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  #app{ max-width:560px; margin:0 auto; padding:10px 12px 28px; }
+  .hdr{
+    display:flex; justify-content:space-between; gap:6px;
+    background:#2b4218; border:1px solid #46622c; border-radius:12px;
+    padding:9px 12px; margin-bottom:10px;
+    position:sticky; top:0; z-index:5;
+  }
+  .stat{ font-size:13px; white-space:nowrap; }
+  .stat b{ font-size:15px; }
+  .plots{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .plot{
+    background:#3d2f1c; border:2px solid #5c4a2a; border-radius:12px;
+    min-height:104px; padding:8px 4px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    font-family:inherit; color:inherit; text-align:center;
+  }
+  button.plot{ cursor:pointer; }
+  .plot.empty{ background:#33421e; border-color:#4d6b2c; }
+  .plot.ripe{ border-color:#e8c84a; animation:ripeGlow 1s ease-in-out infinite; }
+  @keyframes ripeGlow{
+    0%,100%{ box-shadow:0 0 0 0 rgba(232,200,74,0); }
+    50%{ box-shadow:0 0 12px 2px rgba(232,200,74,.45); }
+  }
+  .plot .em{ font-size:30px; line-height:1.1; }
+  .plot .lbl{ font-size:11px; opacity:.85; }
+  .bar{ width:86%; height:8px; background:#241c10; border-radius:6px; overflow:hidden; }
+  .bar i{ display:block; height:100%; background:linear-gradient(90deg,#7cc24a,#d3e58c); border-radius:6px; }
+  .btn{
+    background:#4d6b2c; border:1px solid #6f9443; color:#eef3e2;
+    border-radius:10px; padding:9px 12px; font-size:14px; font-weight:600;
+    font-family:inherit; cursor:pointer;
+  }
+  .btn:active{ transform:scale(.97); }
+  .btn.gold{ background:#8a6d1f; border-color:#c9a53a; }
+  .btn.sm{ padding:6px 10px; font-size:13px; }
+  .btn.off, .btn[disabled]{ opacity:.45; }
+  .sect{ margin-top:14px; }
+  .sect h3{ font-size:12px; text-transform:uppercase; letter-spacing:.6px; opacity:.75; margin:0 0 7px; }
+  .dim{ opacity:.55; font-size:13px; }
+  .center{ text-align:center; }
+  .row2{ display:flex; gap:8px; }
+  .row2 .btn{ flex:1; }
+  .brow{
+    display:flex; align-items:center; gap:9px;
+    background:#243316; border:1px solid #3c5224; border-radius:10px;
+    padding:8px 10px; margin-bottom:6px;
+  }
+  .brow .em{ font-size:22px; }
+  .brow .nm{ flex:1; font-size:14px; }
+  .ov{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; z-index:20; }
+  .sheet{
+    background:#22301a; border:1px solid #3c5224; border-bottom:none;
+    border-radius:16px 16px 0 0; width:100%; max-width:560px; margin:0 auto;
+    padding:14px 14px 24px;
+  }
+  .sheet h3{ display:flex; justify-content:space-between; align-items:center; margin:0 0 12px; font-size:16px; }
+  .crop{
+    display:flex; align-items:center; gap:10px;
+    background:#2e4220; border:1px solid #4d6b2c; border-radius:12px;
+    padding:10px; margin-bottom:8px;
+  }
+  .crop .em{ font-size:26px; }
+  .crop .info{ flex:1; font-size:14px; }
+  .crop .sub{ font-size:11px; opacity:.8; margin-top:2px; }
+  .toast{
+    position:fixed; left:50%; top:14%; transform:translateX(-50%);
+    background:#33501e; border:1px solid #6f9443; color:#eef3e2;
+    padding:8px 14px; border-radius:10px; font-size:13px; z-index:30;
+    animation:toastAnim 2.2s forwards;
+  }
+  @keyframes toastAnim{
+    0%{ opacity:0; transform:translate(-50%,-8px); }
+    12%{ opacity:1; transform:translate(-50%,0); }
+    80%{ opacity:1; }
+    100%{ opacity:0; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+var VER='0.9.2';
+var CROPS=[
+  { n:'Редис',    e:'🌱', t:10,    seed:5,     sell:9,     un:1 },
+  { n:'Морковь',  e:'🥕', t:30,    seed:20,    sell:40,    un:3 },
+  { n:'Огурец',   e:'🥒', t:120,   seed:80,    sell:170,   un:5 },
+  { n:'Помидор',  e:'🍅', t:300,   seed:300,   sell:700,   un:7 },
+  { n:'Клубника', e:'🍓', t:900,   seed:1200,  sell:3000,  un:10 },
+  { n:'Тыква',    e:'🎃', t:3600,  seed:6000,  sell:16000, un:12 },
+  { n:'Арбуз',    e:'🍉', t:14400, seed:30000, sell:90000, un:14 },
+  { n:'Виноград', e:'🍇', t:43200, seed:150000, sell:500000, un:16 }
+];
+var MAX_PLOTS=24, START_PLOTS=4, PLOT_BASE=100, PLOT_GROW=1.35, START_COINS=25;
+var SAVE_KEY='fmSave', TICK_MS=500, SAVE_EVERY=20;
+var JAR_REQ=5, JAR_GAIN=12, WORKER_BASE=200, OFFLINE_MIN=60000, OFFLINE_CAP=8*3600*1000;
+var SKL=[
+  { id:'a1', br:0, tier:1, n:'Тяпка',          d:'+1 ед. урожая с грядки',           cost:3 },
+  { id:'a2', br:0, tier:2, n:'Теплица',        d:'−15% времени созревания',          cost:6,  req:'a1' },
+  { id:'a3', br:0, tier:3, n:'Гибриды',        d:'ещё +1 ед. урожая',                cost:12, req:'a2' },
+  { id:'a4', br:0, tier:4, n:'Удобрения',      d:'ещё −25% времени созревания',      cost:24, req:'a3' },
+  { id:'d1', br:1, tier:1, n:'Хозблок',         d:'работники дешевле на 50%',        cost:3 },
+  { id:'d2', br:1, tier:2, n:'Плотный график', d:'каждый работник успевает 2 грядки', cost:6,  req:'d1' },
+  { id:'d3', br:1, tier:3, n:'Склад',          d:'офлайн-кап 24 ч (было 8 ч)',       cost:12, req:'d2' },
+  { id:'d4', br:1, tier:4, n:'Артель',         d:'максимум работников 8 (было 6)',   cost:24, req:'d3' },
+  { id:'k1', br:2, tier:1, n:'Закрутка',       d:'банки варятся ×2 быстрее',         cost:3 },
+  { id:'k2', br:2, tier:2, n:'Рецепты',        d:'+15% к цене банок',                cost:6,  req:'k1' },
+  { id:'k3', br:2, tier:3, n:'Приправы',       d:'ещё +15% к цене банок',            cost:12, req:'k2' },
+  { id:'k4', br:2, tier:4, n:'Линия',          d:'банки варятся ещё ×2 быстрее',     cost:24, req:'k3' }
+];
+var SKL_BR=['Агротехника','Двор','Кухня'];
+var QTXT={ h:'Собрать 30 урожаев', c:'Закатать 3 банки', e:'Заработать 1000 💰' };
+var QGOAL={ h:30, c:3, e:1000 };
+var QREW={ h:{c:100,x:100}, c:{c:200,x:150}, e:{c:300,x:200} };
+var ACH=[
+  { id:'first', n:'Первый урожай',  d:'Собрать первый урожай',  e:'🌱' },
+  { id:'h100',  n:'Сотка',         d:'100 сборов',              e:'🧺' },
+  { id:'h1k',   n:'Тысяча',        d:'1000 сборов',             e:'✅' },
+  { id:'p24',   n:'Полное поле',   d:'Купить все 24 грядки',    e:'🚜' },
+  { id:'w3',    n:'Бригада',       d:'Нанять 3 работников',     e:'👷' },
+  { id:'j50',   n:'Консерватор',   d:'Сварить 50 банок',        e:'🫙' },
+  { id:'l5',    n:'Агроном',       d:'Достичь 5 уровня',        e:'⭐' },
+  { id:'l10',   n:'Магистр фермы', d:'Достичь 10 уровня',       e:'🌟' },
+  { id:'gr',    n:'Винодел',       d:'Собрать виноград',        e:'🍇' },
+  { id:'e1m',   n:'Миллионер',     d:'Заработать 1M 💰',        e:'💰' }
+];
+/* Кросс-промо портфеля (v0.9.0): u: ссылка на страницу игры (заполняется после публикации),
+   vk: id мини-приложения ВК (если есть; открывается через VKWebAppOpenApp).
+   Свою игру в список не показываем; без u и vk запись скрыта. */
+var XP_SELF='fm';
+var XPROMO=[
+  { id:'gf', e:'🔨', n:'Гномья Кузня',    d:'Куй изделия и богатей',            u:'https://vk.ru/app54993836', vk:54993836 },
+  { id:'fm', e:'🚜', n:'Иди-Ферма',       d:'Сей, собирай, закатывай банки',     u:'', vk:0 },
+  { id:'am', e:'⛏️', n:'Астро-Шахтёр',    d:'Космическая шахта-кликер',         u:'https://vk.ru/app54989225', vk:54989225 },
+  { id:'sb', e:'🛡️', n:'Звёздный Бастион', d:'Оборона базы с ИИ-напарником',     u:'', vk:0 }
+];
+function xpList(){
+  var r=[];
+  for(var i=0;i<XPROMO.length;i++){
+    var g=XPROMO[i];
+    if(g.id!==XP_SELF&&(g.u||g.vk)){ r.push(g); }
+  }
+  return r;
+}
+function xpOpen(i){
+  var l=xpList();
+  if(!(isFinite(i)&&i>=0&&i<l.length)){ return false; }
+  var g=l[i];
+  try{
+    if(g.vk&&VK.ready&&VK.bridge){ VK.bridge.send('VKWebAppOpenApp',{app_id:g.vk}).then(function(){},function(){}); return true; }
+    if(g.u&&typeof window!=='undefined'&&window.open){ window.open(g.u,'_blank'); return true; }
+  }catch(e){}
+  return false;
+}
+var SFX={
+  plant:{f1:340,f2:220,d:.08,v:.12},
+  harv:{f1:480,f2:760,d:.09,v:.14},
+  coin:{f1:880,f2:1320,d:.11,v:.12},
+  jar:{f1:620,f2:420,d:.14,v:.14},
+  lvl:{f1:520,f2:1040,d:.28,v:.15},
+  ach:{f1:680,f2:1360,d:.34,v:.16},
+  day:{f1:740,f2:1180,d:.2,v:.14}
+};
+var S=null, OV=null, TOAST=null, TICKN=0, LASTRESET=0, LASTPREST=0, AC=null;
+var ADMUTE=false;
+var FS={ last:0 }, ISCD=90000;
+var IAPL=['noads','x2gold','starter'];
+var IAPN={
+  noads:{ n:'Убрать рекламу', d:'Без полноэкранной рекламы и баннера' },
+  x2gold:{ n:'Золотые руки', d:'Продажа урожая и банок ×2 навсегда' },
+  starter:{ n:'Набор фермера', d:'+5000💰 и +3🎯 сразу' }
+};
+
+function fmt(n){
+  n=Math.floor(n);
+  if(n<1000) return ''+n;
+  var u=['K','M','B','T','Qa'], i=-1, x=n;
+  while(x>=1000 && i<u.length-1){ x/=1000; i++; }
+  var s=(x>=100)?Math.floor(x):(Math.round(x*10)/10);
+  return (s%1===0 ? ''+s : s.toFixed(1)) + u[i];
+}
+function mmss(sec){
+  sec=Math.max(0,Math.ceil(sec));
+  if(sec<60) return sec+'с';
+  var m=Math.floor(sec/60), r=sec%60;
+  if(m<60) return m+'м'+(r?' '+r+'с':'');
+  var h=Math.floor(m/60);
+  return h+'ч '+(m%60)+'м';
+}
+function plotPrice(){ return Math.round(PLOT_BASE*Math.pow(PLOT_GROW, S.plots-START_PLOTS)); }
+function readyAt(p){ var pl=S.planted[p]; return pl ? pl.at + growMs(pl.c) : 0; }
+function isReady(p){ var r=readyAt(p); return r>0 && Date.now()>=r; }
+function barnTotal(){ var n=0; for(var k in S.barn){ n+=S.barn[k]; } return n; }
+
+function skOn(id){ return S!==null && !!S.skills && S.skills[id]===true; }
+function yieldN(){ return 1+(skOn('a1')?1:0)+(skOn('a3')?1:0); }
+function timeMult(){ return (skOn('a2')?0.85:1)*(skOn('a4')?0.75:1); }
+function growMs(c){ return CROPS[c].t*1000*timeMult(); }
+function kTimeMult(){ return (skOn('k1')?0.5:1)*(skOn('k4')?0.25:1); }
+function kTimeMs(c){ return CROPS[c].t*1000*kTimeMult(); }
+function jarSell(c){ return Math.round(CROPS[c].sell*JAR_GAIN*(skOn('k2')?1.15:1)*(skOn('k3')?1.15:1)*relicMult()*boostMult()*iapMult()); }
+function workerPrice(){ return Math.round(WORKER_BASE*Math.pow(2,S.workers)*(skOn('d1')?0.5:1)); }
+function workerMax(){ return skOn('d4')?8:6; }
+function workCap(){ return S.workers*(skOn('d2')?2:1); }
+function offCap(){ return skOn('d3')?24*3600*1000:OFFLINE_CAP; }
+function xpToNext(l){ return Math.round(100*Math.pow(l,1.3)); }
+function unlockCrops(st){
+  var got=[];
+  for(var c=0;c<CROPS.length;c++){
+    if(!st.unlocked[c] && st.lvl>=CROPS[c].un){ st.unlocked[c]=true; got.push(c); }
+  }
+  return got;
+}
+function checkLvl(st){
+  var ups=0;
+  while(st.xp>=xpToNext(st.lvl)){
+    st.xp-=xpToNext(st.lvl);
+    st.lvl++;
+    st.sp++;
+    ups++;
+  }
+  if(ups>0 && st===S){
+    var got=unlockCrops(st);
+    toast('⭐ Уровень '+st.lvl+'!'+(got.length?' Открыто: '+got.map(function(c){ return CROPS[c].e; }).join(' '):''));
+    sfx('lvl');
+  }
+  return ups;
+}
+
+function dayKey(t){ return Math.floor(t/86400000); }
+function freshQuests(){
+  return [ {id:'h',prog:0,done:false}, {id:'c',prog:0,done:false}, {id:'e',prog:0,done:false} ];
+}
+function newDaily(t){ return { day:dayKey(t), streak:0, claimed:false, x2:false, lastReward:0, lastXp:0, q:freshQuests() }; }
+function checkDaily(t){
+  if(!S.daily){ S.daily=newDaily(t); return true; }
+  var today=dayKey(t);
+  if(S.daily.day===today){ return false; }
+  var streak=(S.daily.day===today-1) ? S.daily.streak+1 : 1;
+  S.daily={ day:today, streak:streak, claimed:false, x2:false, lastReward:0, lastXp:0, q:freshQuests() };
+  return true;
+}
+function dailyMult(){
+  var s=S.daily ? S.daily.streak : 0;
+  if(s<1){ s=1; }
+  if(s>7){ s=7; }
+  return 1+(s-1)/6;
+}
+function dailyRew(){
+  var base=Math.round(30*Math.pow(S.lvl,1.15)*dailyMult());
+  return { c:base, x:Math.round(base*0.7) };
+}
+function relicGain(){ return Math.floor(Math.sqrt(S.earned/1e6)); }
+function relicMult(){ return 1+0.1*(S.relics||0); }
+function boostMult(){ return (S.boost && Date.now()<S.boost.until) ? 2 : 1; }
+function sellMult(){ return relicMult()*boostMult()*iapMult(); }
+function iapMult(){ return (S && S.iap && S.iap.x2gold===true) ? 2 : 1; }
+function boostN(t){ return (S.boost && S.boost.day===dayKey(t)) ? S.boost.n : 0; }
+function canPrestige(){ return S.grapeSeason===true && relicGain()>=1; }
+function doPrestige(){
+  var gain=relicGain();
+  var keep={
+    ach:S.ach, harvests:S.harvests, jarsTotal:S.jarsTotal, grapeHarv:S.grapeHarv,
+    daily:S.daily, mute:S.mute, relics:S.relics+gain, season:(S.season||1)+1,
+    iap:S.iap
+  };
+  S=newState();
+  S.relics=keep.relics;
+  S.season=keep.season;
+  S.ach=keep.ach;
+  S.harvests=keep.harvests;
+  S.jarsTotal=keep.jarsTotal;
+  S.grapeHarv=keep.grapeHarv;
+  S.daily=keep.daily;
+  S.mute=keep.mute;
+  if(keep.iap && typeof keep.iap==='object'){ S.iap=keep.iap; }
+  OV=null; TOAST=null;
+  save();
+  toast('🌟 Сезон '+S.season+'! Реликвий: '+S.relics);
+  sfx('lvl');
+  render();
+  interstit();
+}
+function qProg(id,n){
+  if(!S || !S.daily || !S.daily.q){ return; }
+  for(var i=0;i<S.daily.q.length;i++){
+    var q=S.daily.q[i];
+    if(q.id===id && !q.done){
+      q.prog+=n;
+      if(q.prog>=QGOAL[id]){
+        q.done=true;
+        var r=QREW[id];
+        S.coins+=r.c;
+        S.xp+=r.x;
+        checkLvl(S);
+        toast('✅ Задание: '+QTXT[id]+' → +'+r.c+'💰 +'+r.x+'xp');
+      }
+    }
+  }
+}
+function achCond(st,id){
+  switch(id){
+    case 'first': return st.harvests>=1;
+    case 'h100':  return st.harvests>=100;
+    case 'h1k':   return st.harvests>=1000;
+    case 'p24':   return st.plots>=MAX_PLOTS;
+    case 'w3':    return st.workers>=3;
+    case 'j50':   return st.jarsTotal>=50;
+    case 'l5':    return st.lvl>=5;
+    case 'l10':   return st.lvl>=10;
+    case 'gr':    return st.grapeHarv===true;
+    case 'e1m':   return st.earned>=1000000;
+  }
+  return false;
+}
+function achCheck(st){
+  if(!st || !st.ach){ return 0; }
+  var n=0;
+  for(var i=0;i<ACH.length;i++){
+    var a=ACH[i];
+    if(st.ach[a.id]!==true && achCond(st,a.id)){
+      st.ach[a.id]=true;
+      n++;
+      if(st===S){ toast('🏆 Ачивка: '+a.n); sfx('ach'); }
+    }
+  }
+  return n;
+}
+function sfx(type){
+  if(S && S.mute){ return; }
+  if(ADMUTE){ return; }
+  var C=(typeof AudioContext!=='undefined') ? AudioContext
+    : ((typeof webkitAudioContext!=='undefined') ? webkitAudioContext : null);
+  if(!C){ return; }
+  try{
+    if(AC===null){ AC=new C(); }
+    var p=SFX[type]||SFX.coin, t=AC.currentTime;
+    var o=AC.createOscillator(), g=AC.createGain();
+    o.type='triangle';
+    o.frequency.setValueAtTime(p.f1,t);
+    o.frequency.exponentialRampToValueAtTime(p.f2,t+p.d);
+    g.gain.setValueAtTime(p.v,t);
+    g.gain.exponentialRampToValueAtTime(.001,t+p.d);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t+p.d+.02);
+  }catch(e){}
+}
+
+var VK={ ready:false, bridge:null, advBusy:false, saveAt:0, script:false }, VK_TRIES=0;
+function vkDetect(){
+  if(typeof location==='undefined'){ return false; }
+  var q=location.search||'';
+  return q.indexOf('vk_apps=')>=0 || q.indexOf('vk_app_id=')>=0;
+}
+function vkInit(){
+  if(VK.script || VK.ready || !vkDetect()){ return; }
+  if(typeof document==='undefined' || !document.createElement || !document.head){ return; }
+  VK.script=true;
+  var sc=document.createElement('script');
+  sc.src='https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js';
+  sc.onload=function(){
+    if(typeof vkBridge!=='undefined' && vkBridge && vkBridge.send){
+      VK.bridge=vkBridge;
+      VK.bridge.send('VKWebAppInit').then(function(){
+        VK.ready=true;
+        vkCloudLoad();
+      }, function(){ VK.script=false; });
+    } else { VK.script=false; }
+  };
+  sc.onerror=function(){ VK.script=false; };
+  document.head.appendChild(sc);
+}
+function vkCloudLoad(){
+  if(!VK.ready || !VK.bridge){ return; }
+  VK.bridge.send('VKWebAppStorageGet',{ keys:[SAVE_KEY] }).then(function(r){
+    try{
+      if(r && r.keys && r.keys.length && typeof r.keys[0].value==='string' && r.keys[0].value){
+        var st=JSON.parse(r.keys[0].value);
+        var s2=sanitize(st);
+        if(s2 && S && s2.lastSeen>S.lastSeen){
+          S=s2;
+          render();
+        }
+      }
+    }catch(e){}
+  }, function(){});
+}
+function vkCloudSave(force){
+  if(!VK.ready || !VK.bridge){ return; }
+  var t=Date.now();
+  if(!force && t-VK.saveAt<30000){ return; }
+  VK.saveAt=t;
+  VK.bridge.send('VKWebAppStorageSet',{ key:SAVE_KEY, value:JSON.stringify(S) }).then(function(){}, function(){ VK.saveAt=t-25000; });
+}
+function vkShowAd(id){
+  if(VK.advBusy || !VK.ready || !VK.bridge){ return; }
+  VK.advBusy=true;
+  VK.bridge.send('VKWebAppShowNativeAds',{ ad_format:'reward' }).then(function(r){
+    VK.advBusy=false;
+    if(r && r.result===true){ grantAd(id); }
+  }, function(){ VK.advBusy=false; });
+}
+function grantAd(id){
+  if(id==='boost'){
+    var today2=dayKey(Date.now());
+    if(S.boost.day!==today2){ S.boost={ until:0, day:today2, n:0 }; }
+    if(S.boost.n<3){
+      S.boost.until=Date.now()+30*60000;
+      S.boost.n++;
+      toast('📺 ×2 доход на 30 минут!');
+      sfx('day');
+      render();
+    }
+  }
+  else if(id==='ripe'){
+    var rn=0;
+    for(var rp=0;rp<S.plots;rp++){
+      if(S.planted[rp] && !isReady(rp)){
+        S.planted[rp].at=Date.now()-growMs(S.planted[rp].c);
+        rn++;
+      }
+    }
+    if(rn>0){ toast('⚡ Созрели: '+rn+' грядок!'); sfx('harv'); }
+    render();
+  }
+  else if(id==='off'){
+    if(S.offBoost!==true){
+      S.offBoost=true;
+      toast('📺 ×2 к офлайн-доходу готов!');
+      sfx('day');
+      render();
+    }
+  }
+  else if(id==='dailyx2'){
+    if(!S.daily.claimed || !S.daily.lastReward){ toast('Сначала забери бонус дня 🎁'); render(); }
+    else if(S.daily.x2===true){ toast('Бонус уже удвоен'); render(); }
+    else{
+      S.daily.x2=true;
+      S.coins+=S.daily.lastReward;
+      S.xp+=S.daily.lastXp;
+      checkLvl(S);
+      toast('📺 Бонус дня ×2: +'+fmt(S.daily.lastReward)+'💰 +'+fmt(S.daily.lastXp)+'xp');
+      sfx('coin');
+      render();
+    }
+  }
+}
+
+var TG={ ready:false, wa:null, script:false }, TG_TRIES=0;
+function tgDetect(){
+  if(typeof location==='undefined'){ return false; }
+  var q=String(location.search||'')+'&'+String(location.hash||'').replace(/^#/,'');
+  return q.indexOf('tgWebAppData=')>=0 || q.indexOf('tgWebAppVersion=')>=0;
+}
+function tgInit(){
+  if(TG.script || TG.ready || !tgDetect()){ return; }
+  if(typeof document==='undefined' || !document.createElement || !document.head){ return; }
+  TG.script=true;
+  var sc=document.createElement('script');
+  sc.src='https://telegram.org/js/telegram-web-app.js';
+  sc.onload=function(){
+    if(typeof Telegram!=='undefined' && Telegram.WebApp){
+      TG.wa=Telegram.WebApp; TG.ready=true;
+      try{ if(TG.wa.ready){ TG.wa.ready(); } }catch(e){}
+      try{ if(TG.wa.expand){ TG.wa.expand(); } }catch(e){}
+    } else { TG.script=false; }
+  };
+  sc.onerror=function(){ TG.script=false; };
+  document.head.appendChild(sc);
+}
+
+var YA={ ready:false, ysdk:null, player:null, advBusy:false, saveAt:0, script:false, lang:'ru', got:false }, YA_TRIES=0;
+function yaDetect(){
+  if(vkDetect()){ return false; }
+  if(okDetect()){ return false; }
+  if(tgDetect()){ return false; }
+  if(typeof YaGames!=='undefined'){ return true; }
+  if(typeof location==='undefined'){ return false; }
+  if(location.protocol==='http:'||location.protocol==='https:'){ return true; }
+  var h=(location.hostname||'')+(location.search||'');
+  return h.indexOf('yandex')>=0;
+}
+function yaInit(){
+  if(YA.script || YA.ready || !yaDetect()){ return; }
+  if(typeof YaGames!=='undefined' && YaGames.init){ yaSdkReady(); return; }
+  if(typeof document==='undefined' || !document.createElement || !document.head){ return; }
+  YA.script=true;
+  var sc=document.createElement('script');
+  sc.src='/sdk.js';
+  sc.onload=function(){
+    if(typeof YaGames!=='undefined' && YaGames.init){ yaSdkReady(); }
+    else{ YA.script=false; }
+  };
+  sc.onerror=function(){ YA.script=false; };
+  document.head.appendChild(sc);
+}
+function yaSdkReady(){
+  YaGames.init().then(function(ys){
+    YA.ysdk=ys; YA.ready=true;
+    try{
+      if(ys.environment && ys.environment.i18n && ys.environment.i18n.lang){
+        YA.lang=String(ys.environment.i18n.lang).slice(0,2);
+      }
+    }catch(e){}
+    if(YA.lang!=='ru'){ toast('Игра доступна на русском языке'); }
+    yaCloudLoad();
+    try{
+      if(ys.features && ys.features.LoadingAPI && ys.features.LoadingAPI.ready){ ys.features.LoadingAPI.ready(); }
+      if(ys.features && ys.features.GameplayAPI && ys.features.GameplayAPI.start){ ys.features.GameplayAPI.start(); }
+    }catch(e){}
+    try{
+      if(typeof document!=='undefined' && typeof document.addEventListener==='function'){
+        document.addEventListener('visibilitychange', function(){
+          try{
+            var g=YA.ysdk && YA.ysdk.features && YA.ysdk.features.GameplayAPI;
+            if(!g){ return; }
+            if(document.hidden){ g.stop(); }
+            else{ g.start(); }
+          }catch(e){}
+        });
+      }
+    }catch(e){}
+    yaBanner();
+  }, function(){ YA.script=false; });
+}
+function yaCloudLoad(){
+  if(!YA.ready || !YA.ysdk){ return; }
+  try{
+    YA.ysdk.getPlayer().then(function(p){
+      YA.player=p;
+      try{
+        p.getData([SAVE_KEY]).then(function(d){
+          if(d && d[SAVE_KEY]){
+            var st=d[SAVE_KEY];
+            if(typeof st==='string'){ st=JSON.parse(st); }
+            var s2=sanitize(st);
+            if(s2 && S && s2.lastSeen>S.lastSeen){ S=s2; render(); }
+          }
+        }, function(){});
+      }catch(e){}
+    }, function(){});
+  }catch(e){}
+}
+function yaCloudSave(force){
+  if(!YA.ready || !YA.player){ return; }
+  var t=Date.now();
+  if(!force && t-YA.saveAt<30000){ return; }
+  YA.saveAt=t;
+  try{
+    var o={}; o[SAVE_KEY]=JSON.stringify(S);
+    YA.player.setData(o).then(function(){}, function(){ YA.saveAt=t-25000; });
+  }catch(e){ YA.saveAt=t-25000; }
+}
+function yaShowAd(id){
+  if(YA.advBusy || !YA.ready || !YA.ysdk){ return; }
+  YA.advBusy=true; YA.got=false;
+  try{
+    YA.ysdk.adv.showRewardedVideo({ callbacks:{
+      onRewarded:function(){ YA.got=true; },
+      onClose:function(){ YA.advBusy=false; if(YA.got){ YA.got=false; grantAd(id); } },
+      onError:function(){ YA.advBusy=false; YA.got=false; }
+    }});
+  }catch(e){ YA.advBusy=false; }
+}
+
+function noAds(){ return !!(S && S.iap && S.iap.noads===true); }
+function interstit(){
+  if(noAds()){ return 'noads'; }
+  var t=Date.now();
+  if(t-FS.last<ISCD){ return 'cooldown'; }
+  if(OK.ready){ FS.last=t; return okInterstit(); }
+  if(!YA.ready || !YA.ysdk){ return 'nosdk'; }
+  FS.last=t;
+  try{
+    YA.ysdk.adv.showFullscreenAdv({ callbacks:{
+      onOpen:function(){ ADMUTE=true; },
+      onClose:function(){ ADMUTE=false; },
+      onError:function(){ ADMUTE=false; }
+    }});
+  }catch(e){}
+  return 'shown';
+}
+function yaBanner(){
+  try{
+    if(!YA.ready || !YA.ysdk || !YA.ysdk.adv){ return; }
+    if(noAds()){ YA.ysdk.adv.hideBannerAdv(); return; }
+    YA.ysdk.adv.showBannerAdv();
+  }catch(e){}
+}
+function grantIap(id){
+  if(IAPL.indexOf(id)<0){ return false; }
+  if(S.iap[id]===true){ return true; }
+  S.iap[id]=true;
+  if(id==='starter'){
+    S.coins+=5000; S.sp+=3;
+    toast('🛒 Набор фермера: +5000💰 +3🎯!');
+    sfx('lvl');
+    render();
+  }
+  if(id==='noads'){ yaBanner(); okBanner(); }
+  save();
+  return true;
+}
+function yaBuy(id){
+  if(IAPL.indexOf(id)<0){ return; }
+  if(S.iap[id]===true){ toast('Уже куплено ✅'); render(); return; }
+  if(!YA.ready || !YA.ysdk){
+    toast('Покупки доступны в Яндекс Играх');
+    render();
+    return;
+  }
+  try{
+    YA.ysdk.getPayments({ signed:false }).then(function(ps){
+      ps.purchase({ id:id }).then(function(p){
+        try{
+          if(p && p.productID && p.purchaseToken){
+            grantIap(id);
+            try{ ps.consumePurchase(p.purchaseToken); }catch(e2){}
+            return;
+          }
+        }catch(e3){}
+        grantIap(id);
+      }, function(){ toast('Покупка не завершена'); render(); });
+    }, function(){ toast('Покупки недоступны'); render(); });
+  }catch(e){ toast('Покупки недоступны'); render(); }
+}
+
+/* ===== OK FAPI (лениво, v0.8; JS SDK api.ok.ru/js/fapi5.js) ===== */
+var OK={ready:false,busy:false,loaded:false,pending:null,banShown:false};
+var OKP={noads:100,x2gold:150,starter:50};
+function okDetect(){
+  if(typeof location==='undefined'){ return false; }
+  var q=String(location.search||'');
+  return q.indexOf('api_server=')>=0 && q.indexOf('apiconnection=')>=0;
+}
+function okCallback(method,result,data){
+  var m=String(method||''), r=String(result||''), d=String(data||'');
+  if(m==='loadAd'){
+    if(d==='ready'){
+      OK.loaded=true;
+      try{ FAPI.UI.showLoadedAd(); }catch(e){ OK.busy=false; OK.pending=null; toast('Реклама недоступна'); render(); }
+    }
+    else{
+      OK.busy=false; OK.pending=null;
+      if(d==='empty'||d==='disabled'||d==='initialization_error'){ toast('Реклама недоступна'); }
+      render();
+    }
+    return;
+  }
+  if(m==='showLoadedAd'){
+    OK.busy=false;
+    var id=OK.pending; OK.pending=null;
+    if(r==='ok' && (d==='complete'||d==='ad_shown')){ if(id){ grantAd(id); } }
+    else if(d==='skip'){ toast('Награда не получена: реклама пропущена'); }
+    render();
+    return;
+  }
+  if(m==='showAd'){
+    if(d==='ad_prepared'||d==='ready'){ ADMUTE=true; render(); }
+    else{ ADMUTE=false; OK.busy=false; render(); }
+    return;
+  }
+  if(m==='requestBannerAds'){
+    if(r==='ok'){ try{ FAPI.invokeUIMethod('showBannerAds'); OK.banShown=true; }catch(e){} }
+    return;
+  }
+  if(m==='showPayment'){
+    OK.busy=false;
+    var iid=OK.pending; OK.pending=null;
+    if(r==='ok' && iid){ grantIap(iid); }
+    else{ toast('Покупка не завершена'); }
+    render();
+    return;
+  }
+}
+function okInit(){
+  if(!okDetect()){ return; }
+  try{
+    if(typeof globalThis!=='undefined'){
+      globalThis.API_CALLBACK=okCallback;
+      globalThis.api_callback=okCallback;
+    }
+  }catch(e){}
+  if(typeof document==='undefined' || !document.createElement || !document.head){ return; }
+  var start=function(){
+    try{
+      if(typeof FAPI==='undefined' || !FAPI.init){ return; }
+      var rp=(FAPI.Util && FAPI.Util.getRequestParameters) ? FAPI.Util.getRequestParameters() : {};
+      FAPI.init(rp['api_server'], rp['apiconnection'],
+        function(){ OK.ready=true; okBanner(); },
+        function(){}
+      );
+    }catch(e){}
+  };
+  if(typeof FAPI!=='undefined'){ start(); return; }
+  var sc=document.createElement('script');
+  sc.src='https://api.ok.ru/js/fapi5.js';
+  sc.onload=start;
+  sc.onerror=function(){};
+  document.head.appendChild(sc);
+}
+function okBanner(){
+  if(!OK.ready){ return; }
+  if(noAds()){ try{ FAPI.invokeUIMethod('hideBannerAds'); }catch(e){} return; }
+  try{ FAPI.invokeUIMethod('requestBannerAds'); }catch(e){}
+}
+function okShowAd(id){
+  if(!OK.ready || OK.busy){ return; }
+  OK.busy=true; OK.loaded=false; OK.pending=String(id);
+  try{ FAPI.UI.loadAd(); }catch(e){ OK.busy=false; OK.pending=null; grantAd(id); }
+}
+function okInterstit(){
+  if(!OK.ready || OK.busy){ return 'nosdk'; }
+  OK.busy=true;
+  try{ FAPI.UI.showAd(); return 'shown'; }catch(e){ OK.busy=false; return 'nosdk'; }
+}
+function okBuy(id){
+  if(IAPL.indexOf(id)<0){ return; }
+  if(S.iap[id]===true){ toast('Уже куплено ✅'); render(); return; }
+  if(!OK.ready){ toast('Покупки доступны в ОК'); render(); return; }
+  OK.pending=id; OK.busy=true;
+  try{
+    FAPI.UI.showPayment(IAPN[id].n, IAPN[id].d, id, OKP[id]||50, null, null, 'ok', 'true');
+  }catch(e){ OK.busy=false; OK.pending=null; toast('Покупки недоступны'); render(); }
+}
+
+function newState(){
+  return {
+    v:7, coins:START_COINS, plots:START_PLOTS,
+    planted:{}, barn:{}, unlocked:[true,false,false,false,false,false,false,false],
+    harvests:0, earned:0, lastCrop:0,
+    workers:0, kitchen:null, jars:{}, lastSeen:Date.now(), offline:null,
+    lvl:1, xp:0, sp:0, skills:{},
+    daily:newDaily(Date.now()), ach:{}, jarsTotal:0, grapeHarv:false, mute:false,
+    relics:0, season:1, grapeSeason:false,
+    boost:{ until:0, day:0, n:0 }, offBoost:false,
+    iap:{}
+  };
+}
+function num(v,min,max,def){
+  v=+v;
+  if(!isFinite(v)) return def;
+  v=Math.floor(v);
+  if(v<min) return min;
+  if(v>max) return max;
+  return v;
+}
+function sanitize(st){
+  if(!st || typeof st!=='object') return null;
+  var d=newState();
+  d.coins=num(st.coins,0,1e15,0);
+  d.plots=num(st.plots,START_PLOTS,MAX_PLOTS,START_PLOTS);
+  d.harvests=num(st.harvests,0,1e15,0);
+  d.earned=num(st.earned,0,1e15,0);
+  d.lastCrop=num(st.lastCrop,0,CROPS.length-1,0);
+  if(Array.isArray(st.unlocked)){
+    d.unlocked=st.unlocked.slice(0,CROPS.length).map(function(u){ return u===true; });
+  }
+  while(d.unlocked.length<CROPS.length){ d.unlocked.push(false); }
+  d.unlocked[0]=true;
+  if(st.barn && typeof st.barn==='object'){
+    for(var k in st.barn){
+      var bi=+k;
+      if(bi>=0 && bi<CROPS.length){ d.barn[bi]=num(st.barn[k],0,1e9,0); }
+    }
+  }
+  var t=Date.now();
+  if(st.planted && typeof st.planted==='object'){
+    for(var k2 in st.planted){
+      var pi=+k2, p=st.planted[k2];
+      if(pi>=0 && pi<d.plots && p && typeof p==='object'){
+        var cf=+p.c, c=Math.floor(cf), at=+p.at;
+        if(isFinite(cf) && c>=0 && c<CROPS.length && isFinite(at)){ d.planted[pi]={ c:c, at:Math.min(at,t) }; }
+      }
+    }
+  }
+  d.workers=num(st.workers,0,8,0);
+  if(st.kitchen && typeof st.kitchen==='object'){
+    var kf=+st.kitchen.c, ka=+st.kitchen.at;
+    if(isFinite(kf) && kf>=0 && kf<CROPS.length && isFinite(ka)){
+      d.kitchen={ c:Math.floor(kf), at:Math.min(ka,t) };
+    }
+  }
+  if(st.jars && typeof st.jars==='object'){
+    for(var k3 in st.jars){
+      var ji=+k3;
+      if(ji>=0 && ji<CROPS.length){ d.jars[ji]=num(st.jars[k3],0,1e9,0); }
+    }
+  }
+  d.lastSeen=num(st.lastSeen,0,1e15,t);
+  if(st.offline && typeof st.offline==='object' && isFinite(+st.offline.u)){
+    d.offline={ u:num(st.offline.u,0,1e9,0), d:num(st.offline.d,0,1e15,0), j:num(st.offline.j,0,1e9,0) };
+  }
+  d.lvl=num(st.lvl,1,999,1);
+  d.xp=num(st.xp,0,1e15,0);
+  d.sp=num(st.sp,0,1000000,0);
+  if(st.skills && typeof st.skills==='object'){
+    for(var sI=0;sI<SKL.length;sI++){
+      if(st.skills[SKL[sI].id]===true){ d.skills[SKL[sI].id]=true; }
+    }
+  }
+  d.mute=st.mute===true;
+  d.grapeHarv=st.grapeHarv===true;
+  d.jarsTotal=num(st.jarsTotal,0,1e15,0);
+  d.relics=num(st.relics,0,1e9,0);
+  d.season=num(st.season,1,1e9,1);
+  d.grapeSeason=st.grapeSeason===true;
+  d.offBoost=st.offBoost===true;
+  if(st.iap && typeof st.iap==='object'){
+    for(var iI=0;iI<IAPL.length;iI++){
+      if(st.iap[IAPL[iI]]===true){ d.iap[IAPL[iI]]=true; }
+    }
+  }
+  if(st.boost && typeof st.boost==='object'){
+    d.boost={
+      until:num(st.boost.until,0,1e15,0),
+      day:num(st.boost.day,0,1e12,0),
+      n:num(st.boost.n,0,3,0)
+    };
+  }
+  if(st.ach && typeof st.ach==='object'){
+    for(var aI=0;aI<ACH.length;aI++){
+      if(st.ach[ACH[aI].id]===true){ d.ach[ACH[aI].id]=true; }
+    }
+  }
+  if(st.daily && typeof st.daily==='object' && isFinite(+st.daily.day)){
+    d.daily={
+      day:num(st.daily.day,0,1e12,dayKey(t)),
+      streak:num(st.daily.streak,0,9999,0),
+      claimed:st.daily.claimed===true,
+      x2:st.daily.x2===true,
+      lastReward:num(st.daily.lastReward,0,1e15,0),
+      lastXp:num(st.daily.lastXp,0,1e15,0),
+      q:freshQuests()
+    };
+    if(typeof st.daily.q==='object' && typeof st.daily.q.length==='number'){
+      for(var qi=0;qi<d.daily.q.length;qi++){
+        var src=null;
+        for(var qj=0;qj<st.daily.q.length;qj++){
+          if(st.daily.q[qj] && typeof st.daily.q[qj]==='object' && st.daily.q[qj].id===d.daily.q[qi].id){ src=st.daily.q[qj]; }
+        }
+        if(src){
+          d.daily.q[qi].prog=num(src.prog,0,QGOAL[d.daily.q[qi].id],0);
+          d.daily.q[qi].done=src.done===true;
+        }
+      }
+    }
+  }
+  for(var u2=0;u2<CROPS.length;u2++){
+    d.unlocked[u2]=d.unlocked[u2] || d.lvl>=CROPS[u2].un;
+  }
+  return d;
+}
+function save(){ S.lastSeen=Date.now(); try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} vkCloudSave(); yaCloudSave(); }
+function load(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    var st=JSON.parse(raw);
+    var s2=sanitize(st);
+    if(!s2) return false;
+    S=s2;
+    applyOffline(S, Date.now());
+    return true;
+  }catch(e){ return false; }
+}
+
+function doPlant(p,c){
+  if(S===null) return false;
+  if(!(p>=0) || p>=S.plots) return false;
+  if(S.planted[p]) return false;
+  if(c<0 || c>=CROPS.length) return false;
+  if(!S.unlocked[c]) return false;
+  var cr=CROPS[c];
+  if(S.coins<cr.seed) return false;
+  S.coins-=cr.seed;
+  S.planted[p]={ c:c, at:Date.now() };
+  S.lastCrop=c;
+  return true;
+}
+function doHarvest(p){
+  if(!isReady(p)) return false;
+  var pl=S.planted[p];
+  S.barn[pl.c]=(S.barn[pl.c]||0)+yieldN();
+  S.xp+=CROPS[pl.c].sell;
+  if(pl.c===7){ S.grapeHarv=true; S.grapeSeason=true; }
+  delete S.planted[p];
+  S.harvests++;
+  qProg('h',1);
+  checkLvl(S);
+  return true;
+}
+function kitchenTick(){
+  if(S && S.kitchen){
+    var k=S.kitchen;
+    if(Date.now() >= k.at + kTimeMs(k.c)){
+      S.jars[k.c]=(S.jars[k.c]||0)+1;
+      S.jarsTotal++;
+      S.kitchen=null;
+      qProg('c',1);
+      sfx('jar');
+    }
+  }
+}
+function workersTick(){
+  if(!S || S.workers<=0){ return; }
+  var done=0, cap=workCap();
+  for(var i=0;i<S.plots && done<cap;i++){
+    if(isReady(i)){
+      var c=S.planted[i].c;
+      doHarvest(i);
+      done++;
+      if(S.coins>=CROPS[c].seed){ doPlant(i,c); }
+    }
+  }
+}
+function applyOffline(s,tNow){
+  if(s.lastSeen>=tNow){ return; }
+  var D=tNow-s.lastSeen;
+  if(D<OFFLINE_MIN){ return; }
+  var Deff=Math.min(D, offCap());
+  var units=0, jars=0;
+  if(s.kitchen){
+    var k=s.kitchen;
+    if(tNow >= k.at + kTimeMs(k.c)){
+      s.jars[k.c]=(s.jars[k.c]||0)+1;
+      s.jarsTotal++;
+      s.kitchen=null;
+      jars++;
+    }
+  }
+  if(s.workers>0){
+    for(var p in s.planted){
+      var pl=s.planted[p], cr=CROPS[pl.c], tMs=growMs(pl.c);
+      var cycles=Math.max(0, Math.floor((s.lastSeen+Deff-pl.at)/tMs));
+      if(cycles>0){
+        var eff=Math.min(cycles, Math.floor(s.coins/cr.seed));
+        if(eff>0){
+          var obMult=(s.offBoost===true)?2:1;
+          s.barn[pl.c]=(s.barn[pl.c]||0)+eff*obMult;
+          s.coins-=eff*cr.seed;
+          s.xp+=eff*cr.sell*obMult;
+          pl.at+=eff*tMs;
+          units+=eff*obMult;
+        }
+      }
+    }
+    checkLvl(s);
+    if(s.offBoost===true && units>0){ s.offBoost=false; }
+  }
+  if(units>0){ qProg('h',units); }
+  if(jars>0){ qProg('c',jars); }
+  if(units>0 || jars>0){ s.offline={ u:units, d:D, j:jars }; }
+  s.harvests+=units;
+  s.lastSeen=tNow;
+}
+function toast(m){ TOAST={ m:m, at:Date.now() }; }
+
+function act(name,val){
+  if(name==='plant'){
+    if(doPlant(+val.p, +val.c)){ sfx('plant'); render(); } else { toast('Не хватает монет или грядка занята'); }
+  }
+  else if(name==='plantPick'){
+    if(OV && doPlant(OV.p, +val)){ OV=null; sfx('plant'); render(); }
+  }
+  else if(name==='plantAll'){
+    var c2=(val===undefined || val===null) ? S.lastCrop : +val, n=0;
+    for(var i=0;i<S.plots;i++){
+      if(!S.planted[i] && doPlant(i,c2)){ n++; }
+    }
+    if(n>0){ toast('Посажено: '+n+' '+CROPS[c2].e); sfx('plant'); }
+    render();
+  }
+  else if(name==='harvest'){
+    if(doHarvest(+val)){ sfx('harv'); render(); }
+  }
+  else if(name==='harvestAll'){
+    var n2=0;
+    for(var j=0;j<S.plots;j++){ if(doHarvest(j)){ n2++; } }
+    if(n2>0){ toast('Собрано: '+n2); sfx('harv'); render(); }
+  }
+  else if(name==='sell'){
+    var c3=+val, n3=S.barn[c3]||0;
+    if(n3>0){
+      var g=Math.round(n3*CROPS[c3].sell*sellMult());
+      S.coins+=g; S.earned+=g; S.barn[c3]=0;
+      qProg('e',g);
+      toast('+'+fmt(g)+' 💰');
+      sfx('coin');
+      render();
+    }
+  }
+  else if(name==='sellAll'){
+    var g2=0;
+    for(var k in S.barn){
+      var cc=+k;
+      if(S.barn[k]>0){ g2+=Math.round(S.barn[k]*CROPS[cc].sell*sellMult()); S.barn[k]=0; }
+    }
+    for(var k4 in S.jars){
+      var cc2=+k4;
+      if(S.jars[k4]>0){ g2+=S.jars[k4]*jarSell(cc2); S.jars[k4]=0; }
+    }
+    if(g2>0){ S.coins+=g2; S.earned+=g2; qProg('e',g2); toast('+'+fmt(g2)+' 💰'); sfx('coin'); render(); }
+  }
+  else if(name==='buyPlot'){
+    if(S.plots<MAX_PLOTS){
+      var pr=plotPrice();
+      if(S.coins>=pr){ S.coins-=pr; S.plots++; toast('Новая грядка! 🚜'); sfx('coin'); render(); }
+      else{ toast('Нужно '+fmt(pr)+' 💰'); }
+    }
+  }
+  else if(name==='skill'){
+    var sk=null;
+    for(var si=0;si<SKL.length;si++){ if(SKL[si].id===val){ sk=SKL[si]; } }
+    if(sk && S.skills[sk.id]!==true && S.sp>=sk.cost && (!sk.req || S.skills[sk.req]===true)){
+      S.sp-=sk.cost;
+      S.skills[sk.id]=true;
+      toast('🎯 Навык: '+sk.n+'!');
+      render();
+    }
+  }
+  else if(name==='skl'){ OV={ mode:'skl' }; render(); }
+  else if(name==='pick'){ OV={ p:(val===undefined||val===null)?null:+val }; render(); }
+  else if(name==='close'){ OV=null; render(); }
+  else if(name==='info'){
+    var p4=+val, pl=S.planted[p4];
+    if(pl){
+      var left=Math.ceil((readyAt(p4)-Date.now())/1000);
+      toast(CROPS[pl.c].n+': ещё '+mmss(left));
+      render();
+    }
+  }
+  else if(name==='cook'){
+    var c5=+val;
+    if(!S.kitchen && c5>=0 && c5<CROPS.length && S.unlocked[c5] && (S.barn[c5]||0)>=JAR_REQ){
+      S.barn[c5]-=JAR_REQ;
+      S.kitchen={ c:c5, at:Date.now() };
+      toast('🍲 Закатываем: '+CROPS[c5].n+'!');
+      sfx('jar');
+      render();
+    }
+  }
+  else if(name==='sellJar'){
+    var c6=+val, n6=S.jars[c6]||0;
+    if(n6>0){
+      var g3=n6*jarSell(c6);
+      S.coins+=g3; S.earned+=g3; S.jars[c6]=0;
+      qProg('e',g3);
+      toast('+'+fmt(g3)+' 💰 за банки');
+      sfx('coin');
+      render();
+    }
+  }
+  else if(name==='hire'){
+    if(S.workers<workerMax()){
+      var wp=workerPrice();
+      if(S.coins>=wp){ S.coins-=wp; S.workers++; toast('👷 Работник нанят!'); sfx('coin'); render(); }
+      else{ toast('Нужно '+fmt(wp)+' 💰'); }
+    }
+  }
+  else if(name==='daily'){
+    if(!S.daily.claimed){
+      var rw=dailyRew();
+      S.daily.claimed=true;
+      if(S.daily.streak<1){ S.daily.streak=1; }
+      S.daily.lastReward=rw.c;
+      S.daily.lastXp=rw.x;
+      S.coins+=rw.c;
+      S.xp+=rw.x;
+      checkLvl(S);
+      toast('🎁 Дневной бонус: +'+fmt(rw.c)+'💰 +'+fmt(rw.x)+'xp · день '+S.daily.streak);
+      sfx('day');
+      render();
+    }
+  }
+  else if(name==='ach'){ OV={ mode:'ach' }; render(); }
+  else if(name==='xpromo'){ if(xpList().length){ OV={ mode:'xp' }; render(); } }
+  else if(name==='xpgo'){ xpOpen(+val); }
+  else if(name==='mute'){ S.mute=!S.mute; render(); }
+  else if(name==='ad'){
+    if(VK.ready){ vkShowAd(val); }
+    else if(OK.ready){ okShowAd(val); }
+    else if(YA.ready){ yaShowAd(val); }
+    else{ grantAd(val); }
+  }
+  else if(name==='prestige'){
+    if(!canPrestige()){ toast('Сначала: виноград сезона и 1M 💰'); render(); }
+    else if(Date.now()-LASTPREST<5000){ doPrestige(); }
+    else{ LASTPREST=Date.now(); toast('Ещё раз — и сезон кончится!'); render(); }
+  }
+  else if(name==='offOk'){ S.offline=null; render(); interstit(); }
+  else if(name==='buy'){ if(OK.ready){ okBuy(val); } else { yaBuy(val); } }
+  else if(name==='reset'){
+    if(Date.now()-LASTRESET<5000){ S=newState(); save(); OV=null; TOAST=null; render(); }
+    else{ LASTRESET=Date.now(); toast('Нажмите ещё раз, чтобы сбросить'); render(); }
+  }
+  if(achCheck(S)>0){ render(); }
+}
+
+function plotHtml(i,t){
+  var pl=S.planted[i];
+  if(!pl){
+    return '<button class="plot empty" data-act="pick" data-p="'+i+'" onclick="act(\'pick\','+i+')">'
+      +'<div class="em">➕</div><div class="lbl">Посадить</div></button>';
+  }
+  var cr=CROPS[pl.c], ra=pl.at+cr.t*1000;
+  if(t>=ra){
+    return '<button class="plot ripe" data-act="harvest" data-p="'+i+'" onclick="act(\'harvest\','+i+')">'
+      +'<div class="em">'+cr.e+'</div><div class="lbl">Собрать!</div></button>';
+  }
+  var pct=Math.floor(100*(t-pl.at)/(cr.t*1000));
+  if(pct>99) pct=99;
+  if(pct<0) pct=0;
+  return '<button class="plot" data-act="info" data-p="'+i+'" onclick="act(\'info\','+i+')">'
+    +'<div class="em">'+cr.e+'</div>'
+    +'<div class="bar"><i style="width:'+pct+'%"></i></div>'
+    +'<div class="lbl">'+mmss((ra-t)/1000)+'</div></button>';
+}
+function sklHtml(){
+  var h='<div class="ov" onclick="act(\'close\')"><div class="sheet" onclick="event.stopPropagation()">'
+    +'<h3><span>🎯 Навыки · очков: '+fmt(S.sp)+'</span>'
+    +'<button class="btn sm" data-act="close" onclick="act(\'close\')">✕</button></h3>';
+  for(var b=0;b<SKL_BR.length;b++){
+    h+='<div style="font-size:12px; text-transform:uppercase; letter-spacing:.6px; opacity:.75; margin:10px 0 6px">'+SKL_BR[b]+'</div>';
+    for(var i=0;i<SKL.length;i++){
+      var sk=SKL[i];
+      if(sk.br!==b){ continue; }
+      var owned=S.skills[sk.id]===true;
+      var canReq=!sk.req || S.skills[sk.req]===true;
+      h+='<div class="crop"><span class="em">'+(owned?'✅':'🎯')+'</span>'
+        +'<span class="info"><b>'+sk.n+'</b><div class="sub">'+sk.d+'</div></span>';
+      if(owned){ h+='<span class="dim">куплен</span>'; }
+      else{
+        h+='<button class="btn sm gold" data-act="skill" data-id="'+sk.id+'" onclick="act(\'skill\',\''+sk.id+'\')"'
+          +((canReq && S.sp>=sk.cost)?'':' disabled')+'>Улучшить · '+sk.cost+'🎯</button>';
+      }
+      h+='</div>';
+    }
+  }
+  h+='</div></div>';
+  return h;
+}
+function ovHtml(){
+  var h='<div class="ov" onclick="act(\'close\')"><div class="sheet" onclick="event.stopPropagation()">'
+    +'<h3><span>🌱 Что посадить?</span>'
+    +'<button class="btn sm" data-act="close" onclick="act(\'close\')">✕</button></h3>';
+  for(var c=0;c<CROPS.length;c++){
+    var cr=CROPS[c];
+    if(S.unlocked[c]){
+      h+='<div class="crop"><span class="em">'+cr.e+'</span>'
+        +'<span class="info"><b>'+cr.n+'</b><div class="sub">⏱ '+mmss(cr.t)+' · сеять '+fmt(cr.seed)+' 💰 · продажа '+fmt(cr.sell)+' 💰</div></span>'
+        +'<button class="btn" data-act="plantPick" data-c="'+c+'" onclick="act(\'plantPick\','+c+')"'
+        +(S.coins>=cr.seed?'':' disabled')+'>Посадить</button></div>';
+    }
+    else{
+      h+='<div class="crop"><span class="em">🔒</span>'
+        +'<span class="info"><b>'+cr.n+'</b><div class="sub">⏱ '+mmss(cr.t)+' · сеять '+fmt(cr.seed)+' 💰 · продажа '+fmt(cr.sell)+' 💰</div></span>'
+        +'<button class="btn off" disabled>Ур. '+fmt(cr.un)+'</button></div>';
+    }
+  }
+  h+='<div class="row2"><button class="btn" data-act="plantAll" onclick="act(\'plantAll\',null)">🌱 Посадить все пустые · '+CROPS[S.lastCrop].e+'</button></div>';
+  h+='</div></div>';
+  return h;
+}
+function xpHtml(){
+  var l=xpList();
+  var h='<div class="ov" onclick="act(\'close\')"><div class="sheet" onclick="event.stopPropagation()">'
+    +'<h3><span>🎮 Наши игры</span>'
+    +'<button class="btn sm" data-act="close" onclick="act(\'close\')">✕</button></h3>';
+  for(var i=0;i<l.length;i++){
+    h+='<div class="crop"><span class="em">'+l[i].e+'</span>'
+      +'<span class="info"><b>'+l[i].n+'</b><div class="sub">'+l[i].d+'</div></span>'
+      +'<button class="btn sm gold" data-act="xpgo" onclick="act(\'xpgo\','+i+')">Играть</button></div>';
+  }
+  h+='</div></div>';
+  return h;
+}
+function achHtml(){
+  var cnt=0;
+  for(var k in S.ach){ if(S.ach[k]===true){ cnt++; } }
+  var h='<div class="ov" onclick="act(\'close\')"><div class="sheet" onclick="event.stopPropagation()">'
+    +'<h3><span>🏆 Ачивки · '+cnt+'/'+ACH.length+'</span>'
+    +'<button class="btn sm" data-act="close" onclick="act(\'close\')">✕</button></h3>';
+  for(var i=0;i<ACH.length;i++){
+    var a=ACH[i], own=S.ach[a.id]===true;
+    h+='<div class="crop"><span class="em">'+(own?a.e:'🔒')+'</span>'
+      +'<span class="info"><b>'+a.n+'</b><div class="sub">'+a.d+'</div></span>'
+      +(own?'<span class="em">✅</span>':'<span class="dim">—</span>')+'</div>';
+  }
+  h+='</div></div>';
+  return h;
+}
+function render(){
+  var app=(typeof document!=='undefined') ? document.getElementById('app') : null;
+  if(!app) return;
+  var t=Date.now(), h='';
+  h+='<div class="hdr">'
+    +'<div class="stat">💰 <b>'+fmt(S.coins)+'</b></div>'
+    +'<div class="stat">🧺 <b>'+fmt(barnTotal())+'</b></div>'
+    +'<div class="stat">✅ <b>'+fmt(S.harvests)+'</b></div>'
+    +'<div class="stat" data-act="skl" onclick="act(\'skl\')" style="cursor:pointer">⭐ <b>'+fmt(S.lvl)+'</b>'+(S.sp>0?' 🎯'+fmt(S.sp):'')+'</div>'
+    +'<div style="display:flex; gap:4px">'
+    +(xpList().length?'<button class="btn sm" data-act="xpromo" onclick="act(\'xpromo\')" style="padding:4px 7px" title="Наши игры">🎮</button>':'')
+    +'<button class="btn sm" data-act="ach" onclick="act(\'ach\')" style="padding:4px 7px">🏆</button>'
+    +'<button class="btn sm" data-act="mute" onclick="act(\'mute\')" style="padding:4px 7px">'+(S.mute?'🔇':'🔊')+'</button>'
+    +'</div>'
+    +'</div>';
+  h+='<div class="plots">';
+  for(var i=0;i<S.plots;i++){ h+=plotHtml(i,t); }
+  h+='</div>';
+  if(S.plots<MAX_PLOTS){
+    var pr=plotPrice();
+    h+='<div class="sect"><button class="btn'+(S.coins>=pr?'':' off')+'" data-act="buyPlot" onclick="act(\'buyPlot\')">🚜 Купить грядку · '+fmt(pr)+' 💰</button></div>';
+  }
+  else{
+    h+='<div class="sect dim center">Все '+MAX_PLOTS+' грядок куплены 🎉</div>';
+  }
+  h+='<div class="sect row2">'
+    +'<button class="btn" data-act="harvestAll" onclick="act(\'harvestAll\')">🧺 Собрать всё</button>'
+    +'<button class="btn" data-act="plantAll" onclick="act(\'plantAll\')">🌱 Посадить всё · '+CROPS[S.lastCrop].e+'</button>'
+    +'</div>';
+  h+='<div class="sect"><h3>🎁 Ежедневка</h3>';
+  if(!S.daily.claimed){
+    var rw2=dailyRew();
+    h+='<div class="brow"><span class="em">🎁</span>'
+      +'<span class="nm">День '+Math.max(1,S.daily.streak)+' · бонус ×'+dailyMult().toFixed(2)+' → +'+fmt(rw2.c)+'💰 +'+fmt(rw2.x)+'xp</span>'
+      +'<button class="btn sm gold" data-act="daily" onclick="act(\'daily\')">Забрать</button></div>';
+  }
+  else{
+    h+='<div class="dim" style="margin-bottom:6px">🎁 Бонус дня забран · серия '+S.daily.streak+' дн.'+(S.daily.x2===true?' · ×2 ✅':'')+'</div>';
+    if(S.daily.x2!==true && S.daily.lastReward>0){
+      h+='<div class="brow"><span class="em">📺</span>'
+        +'<span class="nm">Удвоить бонус: +'+fmt(S.daily.lastReward)+'💰 +'+fmt(S.daily.lastXp)+'xp</span>'
+        +'<button class="btn sm gold" data-act="ad" data-c="dailyx2" onclick="act(\'ad\',\'dailyx2\')">Смотреть 📺</button></div>';
+    }
+  }
+  for(var q2=0;q2<S.daily.q.length;q2++){
+    var qq=S.daily.q[q2], gq=QGOAL[qq.id];
+    var qpct=qq.done?100:Math.min(99,Math.floor(100*qq.prog/gq));
+    h+='<div class="brow"><span class="em">'+(qq.done?'✅':'📋')+'</span>'
+      +'<span class="nm" style="font-size:13px">'+QTXT[qq.id]+' · '+qq.prog+'/'+gq+'</span>'
+      +'<div class="bar" style="width:30%; flex:none"><i style="width:'+qpct+'%"></i></div></div>';
+  }
+  h+='</div>';
+  h+='<div class="sect"><h3>🍲 Кухня</h3>';
+  if(S.kitchen){
+    var kb=S.kitchen, kcr=CROPS[kb.c], kend=kb.at+kTimeMs(kb.c);
+    var kpct=Math.floor(100*(t-kb.at)/(kcr.t*1000));
+    if(kpct>99){ kpct=99; }
+    if(kpct<0){ kpct=0; }
+    h+='<div class="brow"><div style="flex:1"><div class="nm">🫙 Банка: '+kcr.e+' '+kcr.n+' · ещё '+mmss(Math.max(0,(kend-t)/1000))+'</div>'
+      +'<div class="bar" style="margin-top:6px"><i style="width:'+kpct+'%"></i></div></div></div>';
+  }
+  else{
+    var cooked=false;
+    for(var kc=0;kc<CROPS.length;kc++){
+      if(S.unlocked[kc] && (S.barn[kc]||0)>=JAR_REQ){
+        cooked=true;
+        h+='<div class="brow"><span class="em">🫙</span><span class="nm">'+JAR_REQ+'× '+CROPS[kc].e+' → банка · '+fmt(jarSell(kc))+' 💰</span>'
+          +'<button class="btn sm gold" data-act="cook" data-c="'+kc+'" onclick="act(\'cook\','+kc+')">Закатать</button></div>';
+      }
+    }
+    if(!cooked){ h+='<div class="dim">Соберите '+JAR_REQ+' единиц одной культуры — банка даёт ×2.4 к цене урожая</div>'; }
+  }
+  for(var jc=0;jc<CROPS.length;jc++){
+    var jn=S.jars[jc]||0;
+    if(jn>0){
+      h+='<div class="brow"><span class="em">🫙</span><span class="nm">'+CROPS[jc].e+' банки ×'+fmt(jn)+'</span>'
+        +'<button class="btn sm gold" data-act="sellJar" data-c="'+jc+'" onclick="act(\'sellJar\','+jc+')">Продать '+fmt(jn*jarSell(jc))+'</button></div>';
+    }
+  }
+  h+='</div>';
+  h+='<div class="sect"><h3>🧺 Амбар</h3>';
+  var tot=0;
+  for(var c=0;c<CROPS.length;c++){
+    if(!S.unlocked[c]) continue;
+    var n=S.barn[c]||0;
+    tot+=n*CROPS[c].sell+(S.jars[c]||0)*jarSell(c);
+    h+='<div class="brow"><span class="em">'+CROPS[c].e+'</span>'
+      +'<span class="nm">'+CROPS[c].n+' ×'+fmt(n)+'</span>'
+      +'<button class="btn sm" data-act="sell" data-c="'+c+'" onclick="act(\'sell\','+c+')"'
+      +(n>0?'':' disabled')+'>Продать '+fmt(n*CROPS[c].sell)+'</button></div>';
+  }
+  h+='<div class="row2" style="margin-top:8px"><button class="btn gold" data-act="sellAll" onclick="act(\'sellAll\')"'
+    +(tot>0?'':' disabled')+'>💰 Продать всё'+(tot>0?' · '+fmt(tot):'')+'</button></div>';
+  h+='</div>';
+  h+='<div class="sect"><h3>👷 Работники</h3><div class="brow">';
+  if(S.workers<workerMax()){
+    var wp2=workerPrice();
+    h+='<span class="em">👷</span><span class="nm">'+S.workers+'/'+workerMax()+' · сами собирают и сажают</span>'
+      +'<button class="btn sm'+(S.coins>=wp2?'':' off')+'" data-act="hire" onclick="act(\'hire\')">Нанять · '+fmt(wp2)+'</button>';
+  }
+  else{
+    h+='<span class="em">👷</span><span class="nm">'+S.workers+'/'+workerMax()+' · полная смена 🎉</span>';
+  }
+  h+='</div></div>';
+  h+='<div class="sect"><h3>📺 Бонусы</h3>';
+  var bAct=S.boost && t<S.boost.until;
+  var bLeft=3-boostN(t);
+  h+='<div class="brow"><span class="em">💰</span>'
+    +'<span class="nm">'+(bAct?'×2 доход: ещё '+mmss((S.boost.until-t)/1000):'×2 доход на 30 минут · осталось '+bLeft+' сегодня')+'</span>'
+    +(bAct?'<span class="em">✅</span>'
+      :'<button class="btn sm gold" data-act="adboost" onclick="act(\'ad\',\'boost\')"'+(bLeft>0?'':' disabled')+'>📺 Смотреть</button>')
+    +'</div>';
+  var growN=0;
+  for(var gp=0;gp<S.plots;gp++){ if(S.planted[gp] && !isReady(gp)){ growN++; } }
+  h+='<div class="brow"><span class="em">⚡</span><span class="nm">Мгновенное созревание ('+growN+' растёт)</span>'
+    +'<button class="btn sm gold" data-act="adripe" onclick="act(\'ad\',\'ripe\')"'+(growN>0?'':' disabled')+'>📺 Смотреть</button></div>';
+  h+='<div class="brow"><span class="em">🛏️</span><span class="nm">'+(S.offBoost?'×2 к офлайн-доходу готов':'×2 к следующему офлайн-доходу')+'</span>'
+    +(S.offBoost?'<span class="em">✅</span>'
+      :'<button class="btn sm gold" data-act="adoff" onclick="act(\'ad\',\'off\')">📺 Смотреть</button>')
+    +'</div>';
+  h+='</div>';
+  h+='<div class="sect"><h3>🏪 Лавка</h3>';
+  for(var ip=0;ip<IAPL.length;ip++){
+    var iid=IAPL[ip], own=(S.iap && S.iap[iid]===true);
+    h+='<div class="brow"><span class="em">'+(iid==='noads'?'🚫':(iid==='x2gold'?'🥇':'🛒'))+'</span>'
+      +'<span class="nm">'+IAPN[iid].n+'<br><span class="dim">'+IAPN[iid].d+'</span></span>'
+      +(own?'<span class="em">✅</span>'
+        :'<button class="btn sm gold" data-act="buy" data-c="'+iid+'" onclick="act(\'buy\',\''+iid+'\')">Купить</button>')
+      +'</div>';
+  }
+  h+='</div>';
+  h+='<div class="sect"><h3>🌟 Сезон '+fmt(S.season)+'</h3>'
+    +'<div class="dim" style="margin-bottom:6px">Реликвий: '+fmt(S.relics)+' → +'+Math.round((relicMult()-1)*100)+'% к продаже · заработано за сезон '+fmt(S.earned)+' 💰</div>';
+  if(canPrestige()){
+    h+='<div class="brow"><span class="em">🌟</span><span class="nm">Смена сезона → +'+relicGain()+'🌟 (ферма начнётся заново)</span>'
+      +'<button class="btn sm gold" data-act="prestige" onclick="act(\'prestige\')">Сменить</button></div>';
+  }
+  else{
+    h+='<div class="dim">Смена сезона: собрать виноград и заработать 1M 💰 за сезон</div>';
+  }
+  h+='</div>';
+  h+='<div class="sect dim center"><span data-act="reset" onclick="act(\'reset\')">Сбросить прогресс</span></div>';
+  if(S.offline){
+    h+='<div class="ov"><div class="sheet">'
+      +'<h3><span>🚜 Пока вас не было</span></h3>'
+      +'<div class="dim" style="margin-bottom:10px">Вы отсутствовали: '+mmss(S.offline.d/1000)+'</div>';
+    if(S.offline.u>0){
+      h+='<div class="brow"><span class="em">🧺</span><span class="nm">Работники собрали: <b>'+fmt(S.offline.u)+'</b> ед. урожая в амбар</span></div>';
+    }
+    if(S.offline.j>0){
+      h+='<div class="brow"><span class="em">🫙</span><span class="nm">Кухня доварила: <b>'+fmt(S.offline.j)+'</b> банку</span></div>';
+    }
+    h+='<div class="row2" style="margin-top:10px"><button class="btn gold" data-act="offOk" onclick="act(\'offOk\')">Отлично!</button></div>'
+      +'</div></div>';
+  }
+  if(TOAST && t-TOAST.at<2200){ h+='<div class="toast">'+TOAST.m+'</div>'; }
+  if(OV && OV.mode==='skl'){ h+=sklHtml(); }
+  else if(OV && OV.mode==='ach'){ h+=achHtml(); }
+  else if(OV && OV.mode==='xp'){ h+=xpHtml(); }
+  else if(OV){ h+=ovHtml(); }
+  app.innerHTML=h;
+}
+
+function sync(){
+  if(S===null){ return; }
+  if(!VK.ready && VK_TRIES<60 && vkDetect()){ VK_TRIES++; vkInit(); }
+  if(!YA.ready && YA_TRIES<60 && yaDetect()){ YA_TRIES++; yaInit(); }
+  if(!TG.ready && TG_TRIES<60 && tgDetect()){ TG_TRIES++; tgInit(); }
+  checkDaily(Date.now());
+  kitchenTick(); workersTick();
+  achCheck(S);
+  TICKN++;
+  if(TICKN%SAVE_EVERY===0){ save(); }
+  render();
+}
+function boot(){ if(!load()){ S=newState(); } checkDaily(Date.now()); render(); if(vkDetect()){ vkInit(); } if(okDetect()){ okInit(); } if(yaDetect()){ yaInit(); } if(tgDetect()){ tgInit(); } }
+function start(){
+  try{
+    if(typeof setInterval==='function'){
+      setInterval(function(){ sync(); }, TICK_MS);
+    }
+  }catch(e){}
+}
+boot();
+start();
+
+globalThis.FM={
+  act:act, render:render, sync:sync, boot:boot, save:save, load:load,
+  state:function(){ return S; }, newState:newState, sanitize:sanitize,
+  CROPS:CROPS, MAX_PLOTS:MAX_PLOTS, START_PLOTS:START_PLOTS, START_COINS:START_COINS,
+  SAVE_KEY:SAVE_KEY, VER:VER,
+  plotPrice:plotPrice, readyAt:readyAt, isReady:isReady,
+  fmt:fmt, mmss:mmss, barnTotal:barnTotal,
+  jarSell:jarSell, kitchenTick:kitchenTick, workersTick:workersTick, applyOffline:applyOffline,
+  skOn:skOn, yieldN:yieldN, timeMult:timeMult, growMs:growMs, kTimeMs:kTimeMs,
+  xpToNext:xpToNext, checkLvl:checkLvl, unlockCrops:unlockCrops,
+  workerPrice:workerPrice, workerMax:workerMax, workCap:workCap, offCap:offCap,
+  SKL:SKL, SKL_BR:SKL_BR,
+  dayKey:dayKey, newDaily:newDaily, checkDaily:checkDaily, dailyMult:dailyMult, dailyRew:dailyRew,
+  freshQuests:freshQuests, qProg:qProg, achCheck:achCheck, ACH:ACH, QGOAL:QGOAL, QTXT:QTXT, QREW:QREW,
+  relicGain:relicGain, relicMult:relicMult, boostMult:boostMult, sellMult:sellMult, boostN:boostN,
+  canPrestige:canPrestige, doPrestige:doPrestige,
+  sfx:sfx,
+  vk:function(){ return VK; }, vkDetect:vkDetect, vkInit:vkInit,
+  vkCloudLoad:vkCloudLoad, vkCloudSave:vkCloudSave,
+  vkShowAd:vkShowAd, grantAd:grantAd, vkTries:function(){ return VK_TRIES; },
+  ya:function(){ return YA; }, yaDetect:yaDetect, yaInit:yaInit,
+  yaCloudLoad:yaCloudLoad, yaCloudSave:yaCloudSave,
+  yaShowAd:yaShowAd, yaTries:function(){ return YA_TRIES; }, yaSdkReady:yaSdkReady,
+  noAds:noAds, interstit:interstit, grantIap:grantIap, IAPN:IAPN, IAPL:IAPL,
+  okDetect:okDetect, okInit:okInit, ok:function(){ return OK; }, okCallback:okCallback, admute:function(){ return ADMUTE; },
+  okShowAd:okShowAd, okInterstit:okInterstit, okBanner:okBanner, okBuy:okBuy,
+  tg:function(){ return TG; }, tgDetect:tgDetect, tgInit:tgInit, tgTries:function(){ return TG_TRIES; },
+  XPROMO:XPROMO, XP_SELF:XP_SELF, xpList:xpList, xpOpen:xpOpen,
+  ov:function(){ return OV; }, toastNow:function(){ return TOAST; },
+  doPlant:doPlant, doHarvest:doHarvest
+};
+</script>
+</body>
+</html>
