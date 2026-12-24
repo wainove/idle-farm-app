@@ -98,7 +98,7 @@
 <div id="app"></div>
 <script>
 'use strict';
-var VER='0.9.2';
+var VER='0.9.3';
 var CROPS=[
   { n:'Редис',    e:'🌱', t:10,    seed:5,     sell:9,     un:1 },
   { n:'Морковь',  e:'🥕', t:30,    seed:20,    sell:40,    un:3 },
@@ -142,23 +142,33 @@ var ACH=[
   { id:'gr',    n:'Винодел',       d:'Собрать виноград',        e:'🍇' },
   { id:'e1m',   n:'Миллионер',     d:'Заработать 1M 💰',        e:'💰' }
 ];
-/* Кросс-промо портфеля (v0.9.0): u: ссылка на страницу игры (заполняется после публикации),
-   vk: id мини-приложения ВК (если есть; открывается через VKWebAppOpenApp).
-   Свою игру в список не показываем; без u и vk запись скрыта. */
+/* Кросс-промо портфеля (v0.9.0; v0.9.3: tg): u: ссылка на страницу игры,
+   vk: id мини-приложения ВК (VKWebAppOpenApp), tg: username бота Telegram
+   (в Telegram открываем https://t.me/<bot> — с 20.07.2026 методы WebApp
+   нельзя вызывать с чужих доменов, кросс-промо только t.me-ссылками).
+   Свою игру в список не показываем; без u, vk и tg запись скрыта. */
 var XP_SELF='fm';
 var XPROMO=[
-  { id:'gf', e:'🔨', n:'Гномья Кузня',    d:'Куй изделия и богатей',            u:'https://vk.ru/app54993836', vk:54993836 },
-  { id:'fm', e:'🚜', n:'Иди-Ферма',       d:'Сей, собирай, закатывай банки',     u:'', vk:0 },
-  { id:'am', e:'⛏️', n:'Астро-Шахтёр',    d:'Космическая шахта-кликер',         u:'https://vk.ru/app54989225', vk:54989225 },
-  { id:'sb', e:'🛡️', n:'Звёздный Бастион', d:'Оборона базы с ИИ-напарником',     u:'', vk:0 }
+  { id:'gf', e:'🔨', n:'Гномья Кузня',    d:'Куй изделия и богатей',            u:'https://vk.ru/app54993836', vk:54993836, tg:'wainove_forge_bot' },
+  { id:'fm', e:'🚜', n:'Иди-Ферма',       d:'Сей, собирай, закатывай банки',     u:'', vk:0, tg:'wainove_farm_bot' },
+  { id:'am', e:'⛏️', n:'Астро-Шахтёр',    d:'Космическая шахта-кликер',         u:'https://vk.ru/app54989225', vk:54989225, tg:'' },
+  { id:'sb', e:'🛡️', n:'Звёздный Бастион', d:'Оборона базы с ИИ-напарником',     u:'', vk:0, tg:'' }
 ];
 function xpList(){
   var r=[];
   for(var i=0;i<XPROMO.length;i++){
     var g=XPROMO[i];
-    if(g.id!==XP_SELF&&(g.u||g.vk)){ r.push(g); }
+    if(g.id!==XP_SELF&&(g.u||g.vk||g.tg)){ r.push(g); }
   }
   return r;
+}
+function xpTgOpen(u){
+  var tu='https://t.me/'+u;
+  try{
+    if(TG.wa&&TG.wa.openLink){ TG.wa.openLink(tu); return true; }
+  }catch(e){}
+  if(typeof window!=='undefined'&&window.open){ window.open(tu,'_blank'); return true; }
+  return false;
 }
 function xpOpen(i){
   var l=xpList();
@@ -166,6 +176,7 @@ function xpOpen(i){
   var g=l[i];
   try{
     if(g.vk&&VK.ready&&VK.bridge){ VK.bridge.send('VKWebAppOpenApp',{app_id:g.vk}).then(function(){},function(){}); return true; }
+    if(g.tg&&tgDetect()){ return xpTgOpen(g.tg); }
     if(g.u&&typeof window!=='undefined'&&window.open){ window.open(g.u,'_blank'); return true; }
   }catch(e){}
   return false;
