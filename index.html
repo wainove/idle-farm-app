@@ -98,7 +98,7 @@
 <div id="app"></div>
 <script>
 'use strict';
-var VER='0.9.3';
+var VER='0.9.4';
 var CROPS=[
   { n:'Редис',    e:'🌱', t:10,    seed:5,     sell:9,     un:1 },
   { n:'Морковь',  e:'🥕', t:30,    seed:20,    sell:40,    un:3 },
@@ -753,6 +753,21 @@ function okBuy(id){
   }catch(e){ OK.busy=false; OK.pending=null; toast('Покупки недоступны'); render(); }
 }
 
+/* ===== Telegram Stars (XTR, v0.9.4): invoice-ссылки многоразовые, оплата через openInvoice ===== */
+var TGI={ noads:'https://t.me/$l8U1eNkhcEl1HQAAt3bWhYCfhg0', x2gold:'https://t.me/$NQcdSNkhcEl2HQAA6puVSGrIRFI', starter:'https://t.me/$9_91ndkhcEl3HQAA3AKsuZRqHdo' };
+var TGP={ noads:75, x2gold:100, starter:50 };
+function tgBuy(id){
+  if(IAPL.indexOf(id)<0){ return; }
+  if(S.iap[id]===true){ toast('Уже куплено ✅'); render(); return; }
+  if(!TG.ready || !TG.wa || !TG.wa.openInvoice){ toast('Покупки доступны в Telegram'); render(); return; }
+  try{
+    TG.wa.openInvoice(TGI[id], function(status){
+      if(status==='paid'){ grantIap(id); }
+      else if(status==='failed'){ toast('Покупка не удалась'); render(); }
+    });
+  }catch(e){ toast('Покупки недоступны'); render(); }
+}
+
 function newState(){
   return {
     v:7, coins:START_COINS, plots:START_PLOTS,
@@ -1118,7 +1133,7 @@ function act(name,val){
     else{ LASTPREST=Date.now(); toast('Ещё раз — и сезон кончится!'); render(); }
   }
   else if(name==='offOk'){ S.offline=null; render(); interstit(); }
-  else if(name==='buy'){ if(OK.ready){ okBuy(val); } else { yaBuy(val); } }
+  else if(name==='buy'){ if(OK.ready){ okBuy(val); } else if(tgDetect()){ tgBuy(val); } else { yaBuy(val); } }
   else if(name==='reset'){
     if(Date.now()-LASTRESET<5000){ S=newState(); save(); OV=null; TOAST=null; render(); }
     else{ LASTRESET=Date.now(); toast('Нажмите ещё раз, чтобы сбросить'); render(); }
@@ -1346,7 +1361,7 @@ function render(){
     h+='<div class="brow"><span class="em">'+(iid==='noads'?'🚫':(iid==='x2gold'?'🥇':'🛒'))+'</span>'
       +'<span class="nm">'+IAPN[iid].n+'<br><span class="dim">'+IAPN[iid].d+'</span></span>'
       +(own?'<span class="em">✅</span>'
-        :'<button class="btn sm gold" data-act="buy" data-c="'+iid+'" onclick="act(\'buy\',\''+iid+'\')">Купить</button>')
+        :'<button class="btn sm gold" data-act="buy" data-c="'+iid+'" onclick="act(\'buy\',\''+iid+'\')">Купить'+(tgDetect()?' '+TGP[iid]+'⭐':'')+'</button>')
       +'</div>';
   }
   h+='</div>';
@@ -1430,7 +1445,7 @@ globalThis.FM={
   yaShowAd:yaShowAd, yaTries:function(){ return YA_TRIES; }, yaSdkReady:yaSdkReady,
   noAds:noAds, interstit:interstit, grantIap:grantIap, IAPN:IAPN, IAPL:IAPL,
   okDetect:okDetect, okInit:okInit, ok:function(){ return OK; }, okCallback:okCallback, admute:function(){ return ADMUTE; },
-  okShowAd:okShowAd, okInterstit:okInterstit, okBanner:okBanner, okBuy:okBuy,
+  okShowAd:okShowAd, okInterstit:okInterstit, okBanner:okBanner, okBuy:okBuy, tgBuy:tgBuy, TGI:TGI, TGP:TGP,
   tg:function(){ return TG; }, tgDetect:tgDetect, tgInit:tgInit, tgTries:function(){ return TG_TRIES; },
   XPROMO:XPROMO, XP_SELF:XP_SELF, xpList:xpList, xpOpen:xpOpen,
   ov:function(){ return OV; }, toastNow:function(){ return TOAST; },
